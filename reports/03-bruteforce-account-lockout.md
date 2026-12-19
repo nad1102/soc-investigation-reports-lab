@@ -1,18 +1,18 @@
-# IR-2026-003 — Successful logon after repeated failures
+# IR-2026-003: Successful logon after repeated failures
 
-> **LAB SIMULATION** — Activity generated in the detection lab on
+> **LAB SIMULATION:** Activity generated in the detection lab on
 > `vm-soclab-win01` by scripted `net use` attempts. All identifiers are lab
-> values. No production, employer, or customer data is included.
+> values with no production, employer, or customer data.
 
 | Field | Value |
 |---|---|
 | **Report ID** | IR-2026-003 |
-| **Alert / rule** | R3 — 5 failed logons then a successful logon (EQL) |
+| **Alert / rule** | R3: 5 failed logons then a successful logon (EQL) |
 | **Detection source** | Elastic Security 8.17, index `winlogbeat-*` |
-| **Severity** | Medium → **High** |
+| **Severity** | Medium -> **High** |
 | **Analyst** | Nguyen Anh Duc (Tier 1) |
 | **Date** | 2026-12-06 |
-| **Status** | Closed — escalated to Tier 2 |
+| **Status** | Closed (escalated to Tier 2) |
 
 ---
 
@@ -20,9 +20,8 @@
 
 R3 fired on `vm-soclab-win01` for account `labuser`: seven failed logons from
 `127.0.0.1` over 36 seconds, followed by a successful network logon from the
-same address. The success arrived **637.58 seconds** after the last failure —
-not because the password was found quickly, but because the account was locked
-out and auto-unlocked ten minutes later.
+same address. The success landed **637.58 seconds** after the last failure
+because the account locked out and auto-unlocked ten minutes later.
 
 ## 2. Initial alert
 
@@ -39,18 +38,18 @@ Description: Sequence by TargetUserName, maxspan 15m: 5 failed logons (4625)
 
 | # | Query | Purpose | Result |
 |---|---|---|---|
-| 1 | Q1 (4625 by user, 10m buckets) | size and source of the burst | 7 events, one account, one IP, `09:25:15.750Z` → `09:25:51.435Z` |
-| 2 | Q3 / R3 sequence | success after failures | 1 × 4624 at `09:36:29.019Z`, LogonType 3 |
+| 1 | Q1 (4625 by user, 10m buckets) | size and source of the burst | 7 events, one account, one IP, `09:25:15.750Z` -> `09:25:51.435Z` |
+| 2 | Q3 / R3 sequence | success after failures | 1 x 4624 at `09:36:29.019Z`, LogonType 3 |
 | 3 | Q2 (4104 keywords) | execution during the session | 0 matches in the window |
 | 4 | Q4 (Run key) | persistence | 0 |
 | 5 | Q6 (4698) | scheduled task | 0 |
 | 6 | Sysmon 1 around logon | child processes | `rdpclip.exe`, `userinit.exe` only |
 
-Sub-status of the failure events was `0xC000006A` (wrong password) with
-`0xC000006D` at the parent level — genuine guessing, not a disabled or expired
-account.
+Sub-status of the failures was `0xC000006A` (wrong password) with `0xC000006D`
+at the parent level, confirming bad-password attempts rather than a disabled or
+expired account.
 
-The decisive query:
+The core query:
 
 ```kql
 let window = 15m;
@@ -71,41 +70,40 @@ SecurityEvent
 | Time (UTC) | Event | Source | Evidence |
 |---|---|---|---|
 | 09:25:15.750 | First 4625, `labuser`, `127.0.0.1`, `0xC000006A` | Security | Q1 |
-| 09:25:15–09:25:51 | 6 further 4625, ~6 s apart | Security | Q1 |
-| 09:25:52 | Account locked out by policy (10 invalid attempts) | Security 4740 | — |
-| 09:36:24 | Automatic unlock (10-minute lockout duration) | Security | — |
+| 09:25:15-09:25:51 | 6 further 4625, ~6 s apart | Security | Q1 |
+| 09:25:52 | Account locked out by policy (10 invalid attempts) | Security 4740 | n/a |
+| 09:36:24 | Automatic unlock (10-minute lockout duration) | Security | n/a |
 | 09:36:29.019 | 4624 type 3, same account, same source | Security | Q3 |
 | 09:36:29+ | No 4104, no 4698, no Run-key write in the following 30 min | multiple | Q2/Q4/Q6 |
 
-**Gap from last failure to success: 637.58 s.** A separate clean run with the
-lockout disabled produced the same handshake in **2.109 s** — the difference is
-policy, not attacker speed.
+**Gap from last failure to success: 637.58 s.** A clean re-run with lockout
+disabled completed the same sequence in **2.109 s**, showing the delay came
+from lockout policy rather than attacker pacing.
 
 ## 5. Analysis
 
 **Supported by the evidence**
 
-- The account authenticated successfully from the same address that produced
-  seven failures, 637 seconds after the last one.
-- `0xC000006A` rules out an expired password or disabled account: this was
-  wrong-password guessing.
-- LogonType 3 (network) means SMB, not an interactive RDP session. The earlier
-  version of R3 only accepted LogonType 10 and would have **missed this
-  entirely** — see section 8.
+- The account authenticated successfully from the same IP that generated seven
+  failures, 637.58 seconds after the last one.
+- `0xC000006A` rules out an expired password or disabled account.
+- LogonType 3 (network) indicates SMB rather than interactive RDP. The first
+  version of R3 checked only LogonType 10 and would have **missed this event**
+  (see section 8).
 - No execution or persistence followed within 30 minutes.
 
 **Not supported by the evidence**
 
-- Whether the password came from guessing or from a leaked list — identical
-  telemetry.
-- Whether the gap was attacker pacing or the lockout policy. The clean re-run
-  proves it was the policy.
+- Whether the password came from guessing or from a leaked list (identical
+  telemetry).
+- Whether the delay was attacker pacing or lockout policy until compared with
+  the clean re-run.
 
 **Assessment**
 
-Confirmed credential compromise: a successful logon after a failure burst is a
-compromise until the account owner explains it. Impact is limited (lab host, no
-follow-on activity) but access is not in doubt.
+Confirmed credential compromise: a successful logon right after a burst of
+failures counts as compromised until verified with the account owner. Impact
+was limited on the lab VM with no follow-on activity.
 
 ## 6. Decision and containment
 
@@ -130,35 +128,32 @@ tenant. Host isolation was recommended, not executed.
 | Persistence | none observed |
 | Lateral movement | none observed |
 | Final severity | **High** |
-| Escalation | Tier 2 — credential compromise, unknown initial vector |
+| Escalation | Tier 2: credential compromise, unknown initial vector |
 
 Escalation trigger: confirmed attacker success. Volume alone (7 failures) would
-have been Medium.
+have stayed Medium.
 
 ## 8. Detection improvement
 
-Three changes came out of this investigation, all measured:
+Three measured updates came out of this investigation:
 
 | Change | Before | After | Evidence |
 |---|---|---|---|
-| R3 success leg | `LogonType == 10` only | `LogonType in (3, 10)`, grouped by user **and** source IP | 0 → 4 sequences on the same campaign |
-| R1 volume rule | 2 alerts (single run) | 20 alerts across 8 incidents (2–3 per incident) | threshold re-evaluates per bucket |
+| R3 success leg | `LogonType == 10` only | `LogonType in (3, 10)`, grouped by user **and** source IP | 0 -> 4 sequences on the same campaign |
+| R1 volume rule | 2 alerts (single run) | 20 alerts across 8 incidents (2-3 per incident) | threshold re-evaluates per bucket |
 | R2 (related) | 48 alerts from 8 incidents | 14 with threshold 3/5m per host | alert fatigue |
 
-The LogonType lesson is the one worth keeping: **excluding network logons from
-the success leg hides SMB brute force, which is the most common form in a
-Windows estate.** The rule looked correct and never fired for the scenario it
-was written for.
+Excluding `LogonType 3` from the success leg dropped SMB brute force, leaving
+R3 silent during the exact scenario it was built to catch.
 
-Open improvement: R1 still produces 2–3 alerts per incident. A per-account
-suppression window of 10 minutes would collapse them without touching the
-query.
+Open improvement: R1 still produces 2-3 alerts per incident. A 10-minute
+per-account suppression window would group them without changing the query.
 
 ---
 
 ## Appendix
 
 - Traces: `campaign-2026-12-05/trace/R3-*.md` (4 files, each with ±5 min window)
-- Screenshots: `screenshots/10-s1-01-overview.png` … `05-investigation.png`
+- Screenshots: `screenshots/10-s1-01-overview.png` ... `05-investigation.png`
 - Rule export: `W1-03/r3-final.json` (name + description + suppression)
-- Related: IR-2026-001 (Office child process), IR-2026-002 (PowerShell → task)
+- Related: IR-2026-001 (Office child process), IR-2026-002 (PowerShell -> task)

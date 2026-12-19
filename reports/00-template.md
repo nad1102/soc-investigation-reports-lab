@@ -1,14 +1,14 @@
-# Investigation Report — Template (Tier 1)
+# Investigation Report Template (Tier 1)
 
-> **LAB SIMULATION** — This report describes activity generated in a controlled
+> **LAB SIMULATION:** This report describes activity generated in a controlled
 > lab. No production, employer, or customer data is included.
 
 | Field | Value |
 |---|---|
 | **Report ID** | IR-YYYY-NNN |
-| **Alert / rule** | R? — name |
+| **Alert / rule** | R? (name) |
 | **Detection source** | Sentinel / Elastic / dataset |
-| **Severity (initial → final)** | Medium → ? |
+| **Severity (initial -> final)** | Medium -> ? |
 | **Analyst** | Nguyen Anh Duc (Tier 1) |
 | **Date / shift** | YYYY-MM-DD |
 | **Status** | Open / Contained / Closed / Escalated |
@@ -27,7 +27,7 @@ what fired, on which asset, and what the analyst currently believes.
 ## 2. Initial alert
 
 Paste the alert as received (rule name, severity, entity list, timestamp).
-Do not summarise yet — the raw alert is the evidence.
+Do not summarize yet; keep the raw alert text intact.
 
 ```
 Rule:        ...
@@ -46,31 +46,30 @@ Description: ...
 | 3 | Q6 | check persistence | 1 task created |
 | 4 | Q7/Q2 | check execution chain | none |
 
-Include the exact query text (or a link to the saved query) and the row count.
-"Looked at logs" is not evidence; a query with a result count is.
+Include the exact query text (or a link to the saved query) and the row count so
+another analyst can reproduce the result.
 
 ## 4. Timeline
 
 | Time (UTC) | Event | Source | Evidence |
 |---|---|---|---|
-| 10:02:11 | 4625 ×5 for `labuser` from 10.0.0.5 | Security 4625 | Q1 |
+| 10:02:11 | 4625 x5 for `labuser` from 10.0.0.5 | Security 4625 | Q1 |
 | 10:07:44 | 4624 type 10 for `labuser` from 10.0.0.5 | Security 4624 | Q3 |
 | 10:09:02 | `powershell.exe -enc ...` spawned | Sysmon 1 | Q7 |
 | 10:09:30 | Scheduled task `Updater` created | Security 4698 | Q6 |
 
-The timeline is the deliverable a Tier 2 analyst reads first. Every row must map
-to an event ID and a query.
+Tier 2 analysts usually read the timeline first. Map every row to an event ID
+and a query.
 
 ## 5. Analysis
 
-What the evidence supports, and — separately — what it does not.
+Separate what the evidence supports from what it does not:
 
 - **Supported:** the account authenticated successfully after repeated failures.
 - **Not supported:** that the password was guessed rather than reused from a
   leaked credential store. Both look identical in 4624/4625.
 
-State uncertainty explicitly. A confident wrong conclusion is worse than a
-hedged correct one.
+Call out what you could not confirm from the logs instead of guessing.
 
 ## 6. Decision and containment
 
@@ -89,19 +88,19 @@ production, firewall blocks) is an escalation recommendation, not an action.
 
 | Factor | Assessment |
 |---|---|
-| Asset criticality | lab workstation — low |
+| Asset criticality | lab workstation (low) |
 | Data sensitivity | none |
 | Attacker success | confirmed logon |
 | Persistence | none observed |
-| Final severity | **High** (successful unauthorised access) |
+| Final severity | **High** (successful unauthorized access) |
 | Escalation | Tier 2, immediately |
 
-Escalate when: attacker success is confirmed, persistence is found, or the
+Escalate when attacker success is confirmed, persistence is found, or the
 account has privileged access. Do not escalate on volume alone.
 
 ## 8. Detection improvement
 
-One concrete change, with the gap it closes. Not a wish list.
+List one concrete change and the gap it closes instead of a wish list.
 
 > Example: *R1 groups by account only; Q1 shows the same IP hitting three
 > accounts in 10 minutes. Add an IP-based threshold at 10 failures/10 min to
@@ -111,6 +110,6 @@ One concrete change, with the gap it closes. Not a wish list.
 
 ## Appendix
 
-- Screenshots: `01-overview` … `05-investigation`
+- Screenshots: `01-overview` ... `05-investigation`
 - Raw export: `evidence/<report-id>/`
 - Related reports: IR-YYYY-NNN
